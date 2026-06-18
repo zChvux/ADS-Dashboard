@@ -1,0 +1,732 @@
+BÁO CÁO DỰ ÁN
+AdsAnalytics Pro
+
+Chương 3: Phân tích yêu cầu hệ thống
+
+3.0 Tổng quan hệ thống đề xuất
+
+Hệ thống AdsAnalytics Pro là một nền tảng quản lý quảng cáo tập trung (Centralized Advertising Management Platform) được thiết kế để giúp các doanh nghiệp và agency quản lý, theo dõi và tối ưu hóa các chiến dịch quảng cáo trên nhiều nền tảng (Facebook, Google Ads, TikTok) từ một dashboard duy nhất.
+
+Mục đích chính của hệ thống:
+- Tổng hợp dữ liệu quảng cáo từ nhiều nền tảng vào một báo cáo chung.
+- Cung cấp một cái nhìn tổng quan và chi tiết về hiệu quả quảng cáo.
+- Tính toán và hiển thị các chỉ số KPI quan trọng (ROAS, ROI, CPA, CTR).
+- Quản lý ngân sách quảng cáo và cảnh báo khi chi tiêu sắp vượt quá giới hạn.
+- Giúp người dùng tiết kiệm thời gian trong việc tổng hợp dữ liệu thủ công.
+
+Kiến trúc tổng quan của hệ thống:
+- Frontend: Giao diện web responsive sử dụng HTML, CSS, JavaScript và Chart.js.
+- Backend: Ứng dụng Flask xử lý logic nghiệp vụ, tích hợp API và quản lý dữ liệu.
+- Database: SQLite lưu trữ thông tin người dùng, kết nối nền tảng, ngân sách và nhật ký hoạt động.
+- API Integration: Kết nối OAuth 2.0 và RESTful APIs với Facebook, Google Ads, TikTok.
+
+Sơ đồ tổng quan hệ thống (PlantUML):
+
+```
+@startuml
+skinparam backgroundColor #FEFEFE
+skinparam componentStyle uml2
+
+rectangle "Frontend\n(Dashboard UI)" as FE
+rectangle "Backend\n(Controller, Service, Business logic)" as BE
+rectangle "Database" as DB
+
+FE --> BE : REST API
+BE --> DB : SQL Query
+
+DB : Campaign
+DB : MarketingSpend
+DB : Conversion
+DB : Channel
+@enduml
+```
+
+[Gợi ý: Copy code trên vào https://www.plantuml.com/plantuml để render sơ đồ tổng quan hệ thống.]
+Quy trình hoạt động tổng quát:
+1. Người dùng đăng nhập vào hệ thống bằng email và mật khẩu.
+2. Sau khi xác thực thành công, người dùng truy cập dashboard.
+3. Nếu chưa kết nối các nền tảng quảng cáo, người dùng kết nối bằng OAuth.
+4. Hệ thống lưu access token của các nền tảng.
+5. Mỗi khi người dùng xem dashboard, hệ thống gọi API để lấy dữ liệu mới nhất.
+6. Dữ liệu được tổng hợp, tính toán KPI và hiển thị trên biểu đồ, bảng.
+7. Hệ thống kiểm tra ngân sách và đưa ra cảnh báo nếu cần.
+
+3.2 Xác định các đối tượng sử dụng hệ thống
+
+Hệ thống AdsAnalytics Pro được thiết kế để phục vụ các đối tượng người dùng chính sau:
+
+1. Nhà quản lý quảng cáo (Marketing Managers): Là những người có trách nhiệm quản lý các chiến dịch quảng cáo trên nhiều nền tảng như Facebook, Google Ads, TikTok. Họ cần xem dashboard tổng hợp, báo cáo chi phí, hiệu quả chiến dịch và cảnh báo ngân sách.
+
+2. Chuyên gia phân tích dữ liệu (Data Analysts): Những người cần trích xuất dữ liệu chi tiết, phân tích xu hướng, tạo báo cáo và so sánh hiệu quả qua các nền tảng.
+
+3. Quản trị viên hệ thống (Administrators): Người quản lý toàn bộ hệ thống, có quyền truy cập cao nhất, quản lý tài khoản người dùng, cấu hình hệ thống, xem nhật ký hoạt động và quản lý các kết nối API.
+
+4. Chủ sở hữu doanh nghiệp (Business Owners): Người cần có cái nhìn tổng quan về hiệu quả quảng cáo, ROI của các chiến dịch và quản lý ngân sách marketing.
+
+5. Hệ thống API bên thứ ba: Các nền tảng quảng cáo (Facebook, Google Ads, TikTok) cung cấp API để ứng dụng lấy dữ liệu quảng cáo.
+
+3.3 Phân tích các yêu cầu chức năng của hệ thống
+
+Các yêu cầu chức năng chính bao gồm:
+
+1. Quản lý tài khoản và xác thực:
+   - Đăng ký tài khoản người dùng mới.
+   - Đăng nhập an toàn với email và mật khẩu.
+   - Quản lý phiên làm việc (session management).
+   - Phân quyền người dùng (user roles: admin, manager, analyst).
+   - Đăng xuất an toàn.
+
+2. Kết nối nền tảng quảng cáo:
+   - Cho phép người dùng kết nối tài khoản với Facebook thông qua OAuth 2.0.
+   - Cho phép người dùng kết nối tài khoản với Google Ads thông qua OAuth 2.0.
+   - Cho phép người dùng kết nối tài khoản với TikTok thông qua OAuth 2.0.
+   - Quản lý token (access token, refresh token).
+   - Hiển thị trạng thái kết nối và thời gian hết hạn.
+
+3. Thu thập và tổng hợp dữ liệu:
+   - Tự động lấy dữ liệu quảng cáo từ các API nền tảng.
+   - Tổng hợp dữ liệu từ nhiều nền tảng vào một báo cáo chung.
+   - Tính toán các chỉ số KPI: ROAS, ROI, CPA, CTR, CPC.
+   - Lưu trữ dữ liệu lịch sử theo ngày.
+
+4. Hiển thị dashboard:
+   - Giao diện web hiển thị dữ liệu tổng hợp quảng cáo.
+   - Biểu đồ thời gian (line chart, bar chart).
+   - Bảng chỉ số chi tiết theo nền tảng.
+   - Filter theo khoảng thời gian (7, 30, 90 ngày).
+   - Filter theo nền tảng (tất cả, Facebook, Google, TikTok).
+
+5. Quản lý ngân sách và cảnh báo:
+   - Lưu giới hạn chi tiêu hàng tháng theo user và platform.
+   - So sánh chi tiêu thực tế với ngân sách.
+   - Cảnh báo khi chi tiêu đạt 70% ngân sách.
+   - Cảnh báo nguy hiểm khi chi tiêu đạt 85% ngân sách.
+
+6. Nhật ký hoạt động:
+   - Ghi lại các hành động quan trọng của người dùng (đăng nhập, kết nối API, export báo cáo).
+   - Lưu thông tin IP và timestamp.
+
+7. Quản trị hệ thống:
+   - Trang admin quản lý tài khoản người dùng.
+   - Xem thống kê tổng quan (số user, kết nối, hoạt động).
+   - Xem nhật ký hoạt động toàn hệ thống.
+   - Deactivate/reactivate tài khoản người dùng.
+
+3.4 Phân tích các yêu cầu phi chức năng
+
+1. Hiệu năng:
+   - Thời gian phản hồi dashboard < 2 giây.
+   - Hệ thống xử lý dữ liệu từ nhiều nền tảng nhanh chóng.
+   - Load biểu đồ, bảng dữ liệu mượt mà, không lag.
+
+2. Bảo mật:
+   - Bảo vệ dữ liệu người dùng (email, mật khẩu).
+   - Mã hóa mật khẩu bằng hash (SHA-256 hoặc bcrypt).
+   - Bảo vệ token API, không lộ access_token trên frontend.
+   - Tuân thủ OAuth 2.0 security best practices.
+   - Hỗ trợ HTTPS để mã hóa dữ liệu truyền tải.
+
+3. Khả năng mở rộng:
+   - Dễ dàng thêm nền tảng quảng cáo mới (LinkedIn, Twitter, Pinterest).
+   - Kiến trúc phân tầng cho phép thêm features mới mà không ảnh hưởng code cũ.
+   - Cơ sở dữ liệu thiết kế để chứa dữ liệu đa người dùng.
+
+4. Tính sẵn sàng:
+   - Hệ thống hoạt động 24/7 với uptime cao.
+   - Có cơ chế fallback khi API bên thứ ba lỗi.
+   - Hỗ trợ retry logic cho các lệnh API.
+
+5. Giao diện thân thiện (Usability):
+   - Responsive design, hoạt động tốt trên desktop và mobile.
+   - Giao diện trực quan, dễ dùng cho người không chuyên kỹ thuật.
+   - Dashboard hiển thị thông tin quan trọng một cách rõ ràng.
+   - Hỗ trợ Dark Mode cho trải nghiệm mắt dễ chịu.
+
+6. Tính chính xác:
+   - Dữ liệu lấy từ API phải chính xác và đồng bộ.
+   - Không mất dữ liệu trong quá trình tính toán KPI.
+
+3.5 Xây dựng sơ đồ Use Case
+
+Sơ đồ Use Case mô tả các tương tác giữa người dùng và hệ thống:
+
+```
+@startuml
+left to right direction
+
+actor "Marketing Manager" as MM
+actor "Data Analyst" as DA
+actor "Administrator" as Admin
+actor "Advertising Platform" as Platform
+
+rectangle "AdsAnalytics Pro System" {
+    usecase "Đăng nhập" as UC1
+    usecase "Đăng xuất" as UC2
+    usecase "Kết nối Facebook" as UC3
+    usecase "Kết nối Google Ads" as UC4
+    usecase "Kết nối TikTok" as UC5
+    usecase "Xem Dashboard" as UC6
+    usecase "Lọc dữ liệu" as UC7
+    usecase "Thiết lập ngân sách" as UC8
+    usecase "Xem cảnh báo" as UC9
+    usecase "Xem nhật ký hoạt động" as UC10
+    usecase "Quản lý người dùng" as UC11
+    usecase "Cung cấp dữ liệu API" as UC12
+}
+
+MM --> UC1
+MM --> UC2
+MM --> UC3
+MM --> UC4
+MM --> UC5
+MM --> UC6
+MM --> UC7
+MM --> UC8
+MM --> UC9
+
+DA --> UC1
+DA --> UC2
+DA --> UC6
+DA --> UC7
+DA --> UC10
+
+Admin --> UC1
+Admin --> UC11
+Admin --> UC10
+
+Platform --> UC12
+
+UC3 ..> UC12 : <<include>>
+UC4 ..> UC12 : <<include>>
+UC5 ..> UC12 : <<include>>
+UC6 ..> UC12 : <<include>>
+UC7 ..> UC6 : <<extend>>
+UC9 ..> UC6 : <<extend>>
+@enduml
+```
+
+[Gợi ý: Copy code trên vào https://www.plantuml.com/plantuml để render sơ đồ Use Case.]
+
+3.6 Mô tả các chức năng chính của hệ thống
+
+1. Xác thực và quản lý tài khoản:
+   - Hệ thống cung cấp trang đăng ký cho phép người dùng tạo tài khoản mới.
+   - Trang đăng nhập xác thực email và mật khẩu.
+   - Quản lý session để theo dõi người dùng đã đăng nhập.
+   - Trang đăng xuất kết thúc phiên làm việc an toàn.
+
+2. Kết nối nền tảng quảng cáo (OAuth Integration):
+   - Người dùng có thể chọn nền tảng muốn kết nối (Facebook, Google, TikTok).
+   - Hệ thống điều hướng tới trang xác thực của nền tảng.
+   - Sau khi người dùng cấp quyền, hệ thống nhận lại access token.
+   - Token được lưu trữ an toàn trong database.
+   - Hệ thống hỗ trợ refresh token tự động khi token hết hạn.
+
+3. Thu thập dữ liệu quảng cáo:
+   - Hệ thống gọi API của các nền tảng đã kết nối để lấy dữ liệu.
+   - Dữ liệu bao gồm: chi tiêu (spend), doanh thu (revenue), lần click (clicks), lần hiển thị (impressions).
+   - Tổng hợp dữ liệu từ tất cả nền tảng vào một báo cáo chung.
+
+4. Tính toán KPI:
+   - ROAS (Return On Ad Spend) = Revenue / Spend.
+   - ROI (Return On Investment) = (Revenue - Spend) / Spend * 100%.
+   - CPA (Cost Per Acquisition) = Spend / Conversions.
+   - CTR (Click Through Rate) = Clicks / Impressions * 100%.
+   - CPC (Cost Per Click) = Spend / Clicks.
+
+5. Giao diện Dashboard:
+   - Hiển thị các thẻ tóm tắt: Tổng chi tiêu, Tổng doanh thu, ROAS, ROI.
+   - Biểu đồ thời gian mô tả xu hướng chi tiêu theo ngày.
+   - Bảng chỉ số chi tiết theo nền tảng.
+   - Bộ lọc ngày tháng và nền tảng để người dùng xem dữ liệu cụ thể.
+   - Trạng thái kết nối các nền tảng.
+
+6. Quản lý ngân sách:
+   - Người dùng có thể đặt giới hạn chi tiêu hàng tháng cho mỗi nền tảng.
+   - Hệ thống tự động so sánh chi tiêu thực tế với giới hạn.
+   - Đưa ra cảnh báo khi chi tiêu vượt ngưỡng 70% và 85%.
+
+7. Nhật ký hoạt động:
+   - Ghi lại tất cả hành động quan trọng của người dùng.
+   - Lưu thông tin như action, detail, IP, timestamp.
+   - Giúp theo dõi an ninh và hỗ trợ audit.
+
+8. Quản trị hệ thống:
+   - Trang admin cho phép quản lý toàn bộ người dùng hệ thống.
+   - Xem thống kê tổng quan (số user hoạt động, kết nối API, hoạt động gần đây).
+   - Xem nhật ký hoạt động chi tiết.
+   - Deactivate/reactivate tài khoản khi cần.
+
+Chương 4: Thiết kế hệ thống
+
+4.1 Thiết kế kiến trúc hệ thống
+
+Hệ thống AdsAnalytics Pro được thiết kế theo kiến trúc ứng dụng web 3 lớp:
+- Lớp trình diễn (Presentation Layer): giao diện người dùng bằng HTML/Jinja2 và JavaScript, hiển thị dashboard, quản trị viên và trang đăng nhập.
+- Lớp nghiệp vụ (Business Logic Layer): các dịch vụ và logic xử lý trong thư mục services/, bao gồm tổng hợp dữ liệu quảng cáo từ API thực, tính toán chỉ số ROAS, ROI, CPA, CTR và kiểm tra cảnh báo ngân sách.
+- Lớp dữ liệu (Data Layer): database.py chịu trách nhiệm kết nối SQLite, truy vấn dữ liệu người dùng, kết nối nền tảng, ngân sách và nhật ký hoạt động.
+
+Ứng dụng sử dụng Flask làm backend chính, register nhiều blueprint để tách biệt rõ ràng chức năng route:
+- routes/auth.py: xử lý đăng nhập, đăng xuất.
+- routes/dashboard.py: cung cấp API dữ liệu dashboard và trạng thái kết nối.
+- routes/platforms.py: xử lý OAuth cho Facebook, Google và TikTok.
+- routes/admin.py: quản trị hệ thống.
+
+Máy chủ ứng dụng Flask khởi tạo trong app.py, sử dụng config từ file .env và khởi tạo database khi chạy.
+
+Sơ đồ kiến trúc hệ thống (PlantUML):
+```
+@startuml
+skinparam backgroundColor #FEFEFE
+skinparam componentStyle uml2
+
+package "Presentation Layer" as PL {
+  [templates/dashboard.html] as DASH
+  [templates/admin.html] as ADMIN
+  [templates/login.html] as LOGIN
+  [Chart.js] as CHART
+}
+
+package "Business Logic Layer" as BL {
+  [services/platform_data.py] as SPD
+  [services/facebook.py] as FB
+  [services/google.py] as GG
+  [services/tiktok.py] as TT
+}
+
+package "Data Layer" as DL {
+  [database.py] as DB
+}
+
+[app.py] --> PL : render templates
+[app.py] --> BL : call services
+[app.py] --> DL : query models
+
+PL --> BL : API calls
+BL --> DL : database queries
+BL --> [OAuth APIs] : external calls
+@enduml
+```
+
+[Gợi ý: Copy code trên vào https://www.plantuml.com/plantuml để render sơ đồ kiến trúc 3 lớp.]
+
+4.2 Thiết kế luồng dữ liệu (Data Flow)
+
+Luồng dữ liệu chính của hệ thống gồm:
+1. Người dùng đăng nhập qua /login.
+2. Sau khi xác thực thành công, session chứa user_id, username, role.
+3. Dashboard gọi API /api/dashboard-data để lấy dữ liệu.
+4. Hệ thống kiểm tra kết nối nền tảng hiện tại từ models.connection.
+5. Nếu có kết nối OAuth hợp lệ, gọi service tương ứng (Facebook, Google, TikTok) để lấy dữ liệu thực từ API.
+6. Dữ liệu trả về được tổng hợp vào build_dashboard_response và bao gồm budget, cảnh báo chi phí, trạng thái kết nối.
+7. Trên giao diện dashboard, JavaScript vẽ biểu đồ Chart.js và hiển thị thông tin chi tiết.
+
+Luồng OAuth:
+- Người dùng nhấp "Kết nối" với nền tảng.
+- Hệ thống chuyển hướng tới endpoint xác thực của Facebook/Google/TikTok.
+- Sau khi người dùng cấp quyền, nền tảng callback về /auth/{platform}/callback.
+- Hệ thống nhận code, đổi lấy access token, lưu vào bảng platform_connections và ghi nhật ký hoạt động.
+
+Luồng cảnh báo ngân sách:
+- Mỗi phiên dashboard thực hiện truy vấn ngân sách từ bảng budget_settings.
+- Dữ liệu quảng cáo được so sánh với budget_limit.
+- Hệ thống cảnh báo khi đạt ngưỡng 70% (cảnh báo) và 85% (nguy cơ).
+
+Sơ đồ Data Flow (PlantUML):
+```
+@startuml
+skinparam backgroundColor #FEFEFE
+skinparam sequenceParticipant underline
+
+actor User as U
+participant "Dashboard Page" as DP
+participant "API /api/dashboard-data" as API
+participant "services/data_aggregation.py" as SPD
+participant "services/facebook.py" as FB
+participant "services/google.py" as GG
+participant "services/tiktok.py" as TT
+participant "database.py" as DB
+
+U -> DP: Truy cập dashboard
+DP -> API: Gọi API với params (days, platform)
+API -> SPD: build_dashboard_response()
+SPD -> DB: Query platform_connections
+SPD -> FB: fb_fetch() nếu connected
+FB -> [Facebook API]: Lấy dữ liệu thật
+FB --> SPD: Trả dữ liệu
+SPD -> GG: google_fetch() nếu connected
+GG -> [Google Ads API]: Lấy dữ liệu thật
+GG --> SPD: Trả dữ liệu
+SPD -> TT: tiktok_fetch() nếu connected
+TT -> [TikTok Ads API]: Lấy dữ liệu thật
+TT --> SPD: Trả dữ liệu
+SPD -> DB: Query budget_settings
+SPD -> SPD: Tính toán KPI và cảnh báo
+SPD --> API: Trả response JSON
+API --> DP: Trả dữ liệu
+DP -> [Chart.js]: Vẽ biểu đồ
+@enduml
+```
+
+[Gợi ý: Copy code trên vào https://www.plantuml.com/plantuml để render sơ đồ luồng dữ liệu.]
+
+4.3 Thiết kế cơ sở dữ liệu
+
+Hệ thống sử dụng SQLite với cấu trúc các bảng chính:
+- users: lưu thông tin người dùng, email, username, mật khẩu hash (SHA-256), role (admin/user), trạng thái kích hoạt, thời gian tạo, lần đăng nhập cuối.
+- platform_connections: lưu thông tin kết nối OAuth từng nền tảng cho mỗi user, access token, refresh token, expires_at, account_id, account_name, scopes, trạng thái kết nối, thời gian kết nối, lần đồng bộ cuối (1 user - 1 platform).
+- budget_settings: lưu giới hạn chi tiêu theo user và platform với khoảng thời gian cụ thể (start_date, end_date), có cờ alert_sent để theo dõi cảnh báo đã gửi.
+- activity_logs: lưu nhật ký thao tác của người dùng, gồm action, detail, IP, timestamp, tránh lộ thông tin nhạy cảm.
+
+Thiết kế dữ liệu hướng tới khả năng mở rộng:
+- Khóa ngoài user_id liên kết giữa các bảng.
+- UNIQUE constraint đảm bảo một user chỉ có một kết nối/platform và một ngân sách/platform.
+- Dữ liệu được lấy trực tiếp từ API nền tảng khi người dùng xem dashboard (real-time hoặc cached).
+
+Sơ đồ ER cơ sở dữ liệu (PlantUML):
+```
+@startuml
+skinparam backgroundColor #FEFEFE
+
+entity "users" as U {
+  * id : INTEGER
+  --
+  * username : TEXT
+  * email : TEXT
+  * password : TEXT (SHA-256)
+  role : TEXT (admin/user)
+  is_active : INTEGER
+  created_at : TEXT
+  last_login : TEXT
+}
+
+entity "platform_connections" as PC {
+  * id : INTEGER
+  --
+  * user_id : INTEGER
+  * platform : TEXT (facebook/google/tiktok)
+  access_token : TEXT
+  refresh_token : TEXT
+  expires_at : TEXT
+  account_id : TEXT
+  account_name : TEXT
+  scopes : TEXT
+  is_active : INTEGER
+  connected_at : TEXT
+  last_synced : TEXT
+}
+
+entity "budget_settings" as BS {
+  * id : INTEGER
+  --
+  * user_id : INTEGER
+  * platform : TEXT
+  budget_limit : REAL
+  start_date : TEXT
+  end_date : TEXT
+  alert_sent : INTEGER
+  created_at : TEXT
+  updated_at : TEXT
+}
+
+entity "activity_logs" as AL {
+  * id : INTEGER
+  --
+  user_id : INTEGER
+  action : TEXT
+  detail : TEXT
+  ip : TEXT
+  created_at : TEXT
+}
+
+U ||--o{ PC : "1..*"
+U ||--o{ BS : "1..*"
+U ||--o{ AL : "0..*"
+@enduml
+```
+
+[Gợi ý: Copy code trên vào https://www.plantuml.com/plantuml để render sơ đồ ER. Lưu ý: Hiện tại project chưa có bảng metrics_history, sơ đồ này theo thiết kế SQLite thực tế.]
+
+4.4 Thiết kế Data Warehouse
+
+Mặc dù ứng dụng hiện tại chưa có phân tầng Data Warehouse phức tạp, thiết kế hệ thống đã hướng tới khả năng xây dựng Data Warehouse đơn giản dựa trên các bảng lịch sử và ngân sách.
+
+Dữ liệu hiện tại phù hợp cho phân tích:
+- Bảng budget_settings có thể đóng vai trò dimension hoặc table tham chiếu để so sánh chi tiêu thực tế với ngân sách.
+- Bảng platform_connections và users có thể dùng làm dimension để phân tích theo khách hàng, nền tảng, trạng thái kết nối.
+- Bảng activity_logs ghi lại các hành động người dùng, hỗ trợ audit và phân tích hành vi.
+
+Kho dữ liệu đề xuất (trong tương lai):
+- Fact table: fact_ad_performance(user_id, platform, date, spend, revenue, clicks, impressions, roas, synced_at)
+- Dimension tables: dim_user(user_id, username, email, role), dim_platform(platform, description), dim_budget_period(month, start_date, end_date)
+
+Nếu mở rộng, có thể thêm bảng metrics_history để lưu trữ lịch sử dữ liệu quảng cáo theo ngày, tạo ETL batch để tải dữ liệu từ API vào Data Warehouse riêng biệt, đồng thời làm sạch và chuẩn hóa dữ liệu nền tảng.
+
+4.5 Thiết kế giao diện Dashboard
+
+Giao diện dashboard được thiết kế theo phong cách dark mode hiện đại, sử dụng CSS thuần, biểu đồ Chart.js và layout responsive.
+
+Các thành phần chính:
+- Sidebar điều hướng: cung cấp lựa chọn xem "All", Facebook, Google, TikTok, trạng thái kết nối, nút đăng xuất.
+- Thẻ tổng tổng quan: hiển thị tổng chi tiêu, doanh thu, ROAS, ROI, CPA nhanh.
+- Biểu đồ thời gian: spend series theo ngày cho từng nền tảng và tổng hợp.
+- Bảng chỉ số kênh: hiển thị spend/revenue/roas/roi/cpa/clicks/impressions/ctr.
+- Khu vực cảnh báo ngân sách: hiển thị thông báo khi ngân sách sắp đầy.
+- Khối trạng thái kết nối: hiển thị tài khoản đã kết nối, ngày hết hạn token, cần re-auth.
+
+Trang admin có giao diện quản trị riêng, hỗ trợ:
+- Bảng chỉ số tổng quan người dùng, kết nối, hoạt động.
+- Tab quản lý người dùng và nhật ký.
+- Khả năng mở rộng thêm module quản trị trong tương lai.
+
+Sơ đồ mockup dashboard (PlantUML):
+```
+@startuml
+skinparam backgroundColor #080f1e
+skinparam componentStyle uml2
+
+rectangle "Sidebar" as SB [
+  Logo AdsAnalytics Pro
+  ---
+  All (selected)
+  Facebook (connected)
+  Google (not connected)
+  TikTok (connected)
+  ---
+  User: admin
+  Logout
+]
+
+rectangle "Main Content" as MC [
+  +-------------------+
+  | Total Spend: 12.5M |
+  | Total Revenue: 47.5M |
+  | ROAS: 3.80 |
+  | ROI: 280% |
+  +-------------------+
+  
+  [Chart: Spend over 7 days]
+  - Facebook: line blue
+  - Google: line green
+  - TikTok: line orange
+  - Merged: line purple
+  
+  +-------------------+
+  | Platform Stats    |
+  | FB: Spend 6.2M, ROAS 3.1 |
+  | GG: Spend 4.5M, ROAS 4.2 |
+  | TT: Spend 1.8M, ROAS 3.8 |
+  +-------------------+
+  
+  [Budget Alerts]
+  - Facebook: Warning (70%)
+  - TikTok: Danger (85%)
+]
+
+SB -right-> MC : navigation
+@enduml
+```
+
+[Gợi ý: Copy code trên vào https://www.plantuml.com/plantuml để render mockup dashboard.]
+
+Chương 5: Công nghệ và công cụ sử dụng
+
+5.1 Công nghệ Business Intelligence
+
+Hệ thống sử dụng các phương pháp cơ bản của Business Intelligence để tổng hợp và trực quan hóa dữ liệu quảng cáo, gồm:
+- Tính toán KPI marketing: ROAS, ROI, CPA, CTR.
+- Tổng hợp dữ liệu nhiều nền tảng vào cùng một báo cáo dashboard.
+- Cảnh báo ngân sách giúp người dùng theo dõi chi tiêu kịp thời.
+
+Mặc dù không dùng công cụ BI chuyên sâu như Power BI hay Tableau, ứng dụng thực hiện BI ở mức độ nhẹ thông qua bảng điều khiển trực tuyến và đồ thị Chart.js.
+
+5.2 Công nghệ Data Warehousing
+
+Hệ thống hiện tại dùng SQLite làm kho dữ liệu nền tảng, với các bảng quản lý ngân sách và nhật ký. Thiết kế hướng tới khả năng mở rộng để xây dựng Data Warehouse trong tương lai:
+- Dữ liệu quảng cáo được lấy từ API thực tế và có thể được lưu vào bảng lịch sử nếu cần.
+- Dữ liệu phân loại theo user, platform, ngày tháng giúp tạo báo cáo theo chiều thời gian.
+- Có thể mở rộng bằng ETL sang kho dữ liệu riêng biệt (ví dụ PostgreSQL, MySQL, Amazon Redshift, Google BigQuery).
+
+5.3 Công nghệ tích hợp API
+
+Hệ thống tích hợp đầy đủ OAuth và API từ các nền tảng quảng cáo:
+- Facebook: cấu hình Facebook App ID/Secret, truy vấn Graph API để lấy access token, tài khoản quảng cáo và dữ liệu insight.
+- Google Ads: sử dụng OAuth 2.0 để lấy access token và refresh token, tích hợp Google Ads API để lấy dữ liệu chiến dịch và thống kê.
+- TikTok Ads: sử dụng OAuth tương tự để lấy access token, tích hợp TikTok Marketing API để lấy dữ liệu quảng cáo.
+
+Các kết nối API được điều phối qua services.platform_data, đảm bảo lấy dữ liệu thực từ tất cả nền tảng đã kết nối.
+
+5.4 Ngôn ngữ lập trình và framework sử dụng
+
+- Python 3.x: ngôn ngữ backend chính, xử lý logic, kết nối database và gọi API.
+- Flask: micro-framework web để xây dựng API REST và render template.
+- Jinja 3.0+: engine template HTML tích hợp với Flask.
+- SQLite: cơ sở dữ liệu nhẹ và dễ dùng để lưu trữ người dùng, kết nối, ngân sách và nhật ký hoạt động.
+
+Các thư viện hỗ trợ:
+- python-dotenv: đọc cấu hình từ file .env.
+- Chart.js: vẽ biểu đồ trong giao diện dashboard.
+
+5.5 Công cụ hỗ trợ phân tích và trực quan hóa dữ liệu
+
+- Chart.js: vẽ biểu đồ thời gian (line chart), biểu đồ so sánh (bar chart) và biểu đồ hình tròn trực tiếp trên trang web.
+- CSS custom: tạo giao diện dashboard hiện đại với dark mode, dễ đọc và hiển thị chỉ số quan trọng.
+- HTML Table: hiển thị chi tiết từng nền tảng, thống kê KPI và cảnh báo ngân sách.
+- JavaScript: xử lý sự kiện, filter dữ liệu, render biểu đồ động.
+
+Trong tương lai, có thể bổ sung các công cụ BI mạnh hơn như Power BI, Grafana, Metabase hoặc các thư viện trực quan hóa Python/JS nâng cao (Plotly, D3.js) để phân tích sâu hơn.
+
+Gợi ý cải thiện bố cục báo cáo:
+- Bố cục hiện tại từ Chương 4 đến Chương 8 là hợp lý cho một báo cáo kỹ thuật hệ thống.
+- Nếu cần hoàn chỉnh hơn, có thể bổ sung thêm Chương 1 (Giới thiệu chung), Chương 2 (Phân tích yêu cầu) và Chương 3 (Nghiên cứu công nghệ).
+- Chương 4 là phần cần sơ đồ nhất: sơ đồ kiến trúc hệ thống, sơ đồ luồng dữ liệu và sơ đồ ER cơ sở dữ liệu.
+- Nếu muốn trực quan hóa thêm, có thể thêm sơ đồ ở Chương 6 để mô tả quy trình ETL/kho dữ liệu và ảnh chụp giao diện ở Chương 7 để minh họa kết quả.
+
+Chương 6: Triển khai và xây dựng hệ thống
+
+6.1 Quy trình thu thập dữ liệu từ các nền tảng quảng cáo
+
+Quy trình thu thập dữ liệu thực hiện qua OAuth:
+- Người dùng đăng nhập vào hệ thống.
+- Chọn nền tảng Facebook/Google/TikTok để kết nối.
+- Hệ thống điều hướng tới endpoint xác thực của nền tảng.
+- Người dùng cấp quyền truy cập.
+- Nền tảng trả về code cho callback của ứng dụng.
+- Ứng dụng đổi code lấy access token và lưu thông tin kết nối.
+
+Với Facebook, hệ thống còn đổi access token ngắn hạn thành token dài hạn và truy vấn danh sách ad accounts.
+
+Khi kết nối thành công, hệ thống có thể gọi API nền tảng để lấy số liệu chiến dịch và thống kê.
+
+6.2 Xây dựng quy trình ETL (Extract – Transform – Load)
+
+Hiện tại hệ thống thực hiện ETL theo mô hình đơn giản trong thời gian thực (real-time):
+- Extract: dữ liệu được lấy trực tiếp từ API của Facebook, Google Ads và TikTok khi người dùng xem dashboard.
+- Transform: dữ liệu được tổng hợp và tính toán các chỉ số KPI (ROAS, ROI, CPA, CTR, CPC), quy đổi tỷ giá nếu cần.
+- Load: dữ liệu trả về cho dashboard dưới dạng JSON response.
+
+Code đã tổ chức tách biệt phần lấy dữ liệu (services/facebook.py, services/google.py, services/tiktok.py) và phần tổng hợp (services/data_aggregation.py), giúp dễ mở rộng và bảo trì.
+
+6.3 Xây dựng kho dữ liệu (Data Warehouse)
+
+Trong ứng dụng hiện tại, dữ liệu quảng cáo được lấy real-time từ API nền tảng. Để mở rộng kho dữ liệu, quy trình có thể gồm:
+- Nếu mở rộng, có thể thêm bảng metrics_history để lưu trữ chỉ số quảng cáo theo ngày (user_id, platform, date, spend, revenue, clicks, impressions, roas, synced_at).
+- Tự động hóa tải dữ liệu từ API vào bảng metrics_history bằng scheduled job hoặc batch ETL nếu cần lưu lịch sử.
+- Thiết kế dimension bảng budget_settings, platform_connections và users.
+- Tạo views hoặc báo cáo tổng hợp cho dashboard phân tích lịch sử.
+
+Để mở rộng, có thể phát triển một module ETL batch chạy định kỳ (hàng giờ hoặc hàng ngày) để đẩy dữ liệu lịch sử sang kho dữ liệu riêng (PostgreSQL, MySQL, BigQuery).
+
+6.4 Phát triển hệ thống Dashboard
+
+Các bước thực hiện phát triển dashboard:
+- Thiết kế layout HTML/CSS cho sidebar, thẻ KPI, biểu đồ và bảng chi tiết.
+- Tạo API /api/dashboard-data để trả dữ liệu tổng hợp cho front-end.
+- Sử dụng Chart.js để vẽ biểu đồ spend theo ngày và so sánh nền tảng.
+- Thêm filter ngày (7/30/90) và lựa chọn platform.
+- Hiển thị trạng thái kết nối và nút ngắt kết nối nền tảng.
+
+Dashboard phản hồi nhanh nhờ gọi API JSON và vẽ lại biểu đồ theo dữ liệu.
+
+6.5 Thiết lập cơ chế cảnh báo chi phí
+
+Hệ thống cảnh báo chi phí thực hiện như sau:
+- Lấy ngân sách hiện tại từ bảng budget_settings theo user và platform.
+- So sánh tổng spend với budget_limit.
+- Nếu spend >= 70% budget_limit, đánh dấu cảnh báo "Warn".
+- Nếu spend >= 85% budget_limit, đánh dấu cảnh báo "Danger".
+
+Cảnh báo được trả về kèm dữ liệu dashboard và có thể hiển thị cho người dùng ngay khi truy vấn.
+
+Chương 7: Kết quả và đánh giá hệ thống
+
+7.1 Kết quả xây dựng Dashboard
+
+Hệ thống đã xây dựng được:
+- Trang dashboard người dùng hiển thị dữ liệu tổng hợp quảng cáo đa nền tảng từ API thật.
+- Biểu đồ chi tiêu, doanh thu, ROAS, ROI và các chỉ số quan trọng.
+- Trang admin quản trị người dùng và nhật ký hoạt động.
+- Cơ chế kết nối OAuth đầy đủ cho Facebook, Google Ads và TikTok với tích hợp API hoàn chỉnh.
+
+7.2 Ví dụ dữ liệu phân tích
+
+Ví dụ dữ liệu dashboard có thể bao gồm:
+- Tổng chi tiêu 7 ngày: 12.500.000 VND (từ API Facebook, Google, TikTok).
+- Tổng doanh thu 7 ngày: 47.500.000 VND.
+- ROAS: 3.80.
+- ROI: 280%.
+- CPA: 75.000 VND.
+- CTR: 3.4%.
+
+Hệ thống lấy dữ liệu thực từ các nền tảng, đảm bảo tính chính xác và cập nhật.
+
+7.3 Đánh giá hiệu quả hệ thống
+
+Ưu điểm:
+- Hệ thống vận hành nhanh, giao diện trực quan.
+- Tích hợp đầy đủ API đa nền tảng, cho phép người dùng so sánh Facebook, Google Ads và TikTok với dữ liệu thực.
+- Cảnh báo ngân sách giúp quản lý chi tiêu hiệu quả.
+- Kiến trúc phân tách rõ ràng giúp dễ duy trì và mở rộng.
+
+Hạn chế:
+- Bảo mật chưa mạnh: mật khẩu lưu hash SHA-256, chưa có CSRF và rate limiting.
+- Chưa có hệ thống ETL batch và kho dữ liệu chuyên biệt.
+- Chưa có kiểm thử tự động và phân tích sâu hơn.
+- Chưa có cơ chế lưu lịch sử dữ liệu tối ưu cho phân tích lớn.
+
+7.4 Ưu điểm của hệ thống
+
+- Thiết kế modular, dễ mở rộng.
+- Tích hợp đầy đủ API từ Facebook, Google Ads và TikTok.
+- Quản lý ngân sách và cảnh báo chi phí tích hợp trực tiếp.
+- Giao diện dashboard đẹp, logic và dễ dùng.
+- Backend Flask nhẹ, dễ cấu hình và triển khai.
+
+7.5 Các hạn chế còn tồn tại
+
+- Chưa hỗ trợ phân tích dữ liệu lớn và Data Warehouse thực thụ.
+- Chưa có tính năng dự đoán hoặc phân tích nâng cao.
+- Chưa có công cụ BI chuyên nghiệp.
+- Vấn đề bảo mật và kiểm thử cần cải thiện.
+
+Chương 8: Kết luận và hướng phát triển
+
+8.1 Tổng kết các kết quả đạt được của đề tài
+
+Dự án đã xây dựng được một hệ thống dashboard quảng cáo đa nền tảng với các chức năng cơ bản:
+- Đăng nhập/đăng xuất, quản trị user.
+- Kết nối OAuth với Facebook, Google và TikTok.
+- Tổng hợp dữ liệu quảng cáo, tính toán KPI ROAS, ROI, CPA, CTR.
+- Giám sát ngân sách và đưa ra cảnh báo.
+- Thể hiện dữ liệu trên dashboard trực quan.
+
+8.2 Đóng góp của hệ thống đối với việc phân tích dữ liệu marketing
+
+Hệ thống giúp doanh nghiệp và agency:
+- Có cái nhìn tổng quan về hiệu quả quảng cáo nhiều nền tảng.
+- Theo dõi chi tiêu, doanh thu và hiệu suất chiến dịch.
+- Quản lý ngân sách tốt hơn với cảnh báo sớm.
+- Tiết kiệm thời gian tổng hợp thủ công bằng excel.
+
+8.3 Những hạn chế của hệ thống hiện tại
+
+- Phân tích chỉ dừng ở mức mô tả, chưa đạt mức dự đoán hay tối ưu hóa.
+- Bảo mật và kiểm soát truy cập cần bổ sung.
+
+8.4 Đề xuất các hướng phát triển trong tương lai
+
+- Tích hợp thêm các nền tảng quảng cáo khác như LinkedIn Ads, Twitter Ads, Pinterest Ads.
+- Ứng dụng Machine Learning để dự đoán hiệu quả chiến dịch, dự báo chi tiêu, chấm điểm lead hoặc tối ưu ngân sách.
+- Tối ưu hóa hệ thống cảnh báo chi phí bằng cách thêm cảnh báo thời gian thực, cảnh báo dựa trên xu hướng và alert qua email/Slack.
+- Xây dựng Data Warehouse chuyên biệt, ETL định kỳ và bảng điều khiển BI nâng cao.
+- Thêm công cụ phân tích attribution, cohort analysis và báo cáo ROI theo chiến dịch.
+- Nâng cao bảo mật: bcrypt/argon2, CSRF, rate limiting, quản lý secret chuyên nghiệp.
+
+8.5 Ví dụ hướng phát triển cụ thể
+
+- Mở rộng module kết nối: thêm LinkedIn và các nền tảng Việt Nam.
+- Thêm model dự đoán CPA/ROAS theo xu hướng lịch sử.
+- Cải tiến dashboard với chart tương tác, filter nâng cao và export báo cáo.
+- Thiết kế hệ thống cảnh báo đa kênh (email, SMS, ứng dụng mobile push).
+
+Kết thúc.
